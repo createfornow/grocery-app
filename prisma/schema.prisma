@@ -1,0 +1,176 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  name      String?
+  email     String?  @unique
+  password  String?
+  role      Role     @default(USER)
+  addresses Address[]
+  orders    Order[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Address {
+  id        String   @id @default(cuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id])
+  fullName  String
+  phone     String
+  line1     String
+  line2     String?
+  city      String
+  state     String
+  zip       String
+  country   String   @default("India")
+  isDefault Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Category {
+  id        String    @id @default(cuid())
+  name      String
+  slug      String    @unique
+  imageUrl  String?
+  isActive  Boolean   @default(true)
+  products  Product[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+
+model Product {
+  id          String      @id @default(cuid())
+  name        String
+  slug        String      @unique
+  description String?
+  brand       String?
+  categoryId  String
+  category    Category    @relation(fields: [categoryId], references: [id])
+  images      String      // JSON string array of image URLs
+  packSize    String?
+  unit        String?
+  mrp         Int         // Price in paise (₹1 = 100 paise)
+  price       Int         // Selling price in paise
+  stockQty    Int         @default(0)
+  isActive    Boolean     @default(true)
+  orderItems  OrderItem[]
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+}
+
+model Banner {
+  id        String          @id @default(cuid())
+  title     String
+  imageUrl  String
+  targetUrl String?
+  placement BannerPlacement
+  isActive  Boolean         @default(true)
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+}
+
+model Coupon {
+  id          String     @id @default(cuid())
+  code        String     @unique
+  type        CouponType
+  value       Int        // Percentage or flat amount in paise
+  minOrder    Int        // Minimum order amount in paise
+  maxDiscount Int?       // Maximum discount in paise (for percentage coupons)
+  startAt     DateTime
+  endAt       DateTime
+  usageLimit  Int?
+  used        Int        @default(0)
+  isActive    Boolean    @default(true)
+  orders      Order[]
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+}
+
+model Order {
+  id        String      @id @default(cuid())
+  userId    String?     // null for guest checkout
+  user      User?       @relation(fields: [userId], references: [id])
+  address   String      // JSON string of address details
+  status    OrderStatus @default(PLACED)
+  subtotal  Int         // Amount in paise
+  discount  Int         @default(0)
+  tax       Int         @default(0)
+  shipping  Int         @default(0)
+  total     Int         // Final amount in paise
+  couponId  String?
+  coupon    Coupon?     @relation(fields: [couponId], references: [id])
+  items     OrderItem[]
+  payments  Payment[]
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+}
+
+model OrderItem {
+  id        String  @id @default(cuid())
+  orderId   String
+  order     Order   @relation(fields: [orderId], references: [id])
+  productId String
+  product   Product @relation(fields: [productId], references: [id])
+  name      String  // Product name at time of order
+  qty       Int
+  price     Int     // Price per unit in paise at time of order
+  mrp       Int     // MRP per unit in paise at time of order
+  total     Int     // qty * price
+}
+
+model Payment {
+  id                 String        @id @default(cuid())
+  orderId            String
+  order              Order         @relation(fields: [orderId], references: [id])
+  providerOrderId    String        // Razorpay order ID
+  providerPaymentId  String?       // Razorpay payment ID
+  providerSignature  String?       // Razorpay signature
+  amount             Int           // Amount in paise
+  status             PaymentStatus @default(PENDING)
+  raw                String        // JSON string of raw provider response
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum OrderStatus {
+  PLACED
+  PAID
+  PACKED
+  SHIPPED
+  DELIVERED
+  CANCELLED
+}
+
+enum CouponType {
+  PERCENT
+  FLAT
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCESS
+  FAILED
+}
+
+enum BannerPlacement {
+  HERO
+  PRIMARY_CAROUSEL
+  SECONDARY_CAROUSEL
+}
